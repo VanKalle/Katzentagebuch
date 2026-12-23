@@ -5,6 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
+from export import make_csv, make_pdf
+
 DATA = Path(os.environ.get("KATZEN_DATA", "/data"))
 PHOTOS = DATA / "photos"
 WEB = Path(__file__).parent / "web"
@@ -25,6 +27,7 @@ PHOTO = re.compile(r"[0-9a-f]{32}\.jpg")
 PHOTOS.mkdir(parents=True, exist_ok=True)
 lock = threading.Lock()
 login_lock = threading.Lock()
+tickets = {}  # kurzlebige Export-Links: Schlüssel -> gültig bis
 _secret = DATA / "secret"
 if not _secret.exists():
     _secret.write_text(secrets.token_hex(32))
@@ -134,6 +137,21 @@ def import_old(password):
     return 200, {"e": len(old["e"]), "f": len(old["f"]), "photos": len(photos)}
 
 
+def load_photo(name):
+    f = PHOTOS / name
+    return f.read_bytes() if f.is_file() else None
+
+
+def new_ticket():
+    now = time.time()
+    with lock:
+        for t in [t for t, end in tickets.items() if end < now]:
+            del tickets[t]
+        key = secrets.token_hex(16)
+        tickets[key] = now + 900
+    return key
+
+
 def clean_photos():
     """Fotos ohne Eintrag nach 7 Tagen entfernen (z. B. abgebrochene Einträge)."""
     used = {p for e in state()["e"] for p in e["photos"]}
@@ -172,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def reply(self, code, body=b"", ctype="application/json", cache="no-store"):
+    def reply(self, code, body=b"", ctype="application/json", cache="no-store", extra=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
@@ -180,8 +198,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
+
+    def export(self, key, name):
+        with lock:
+            ok = tickets.get(key, 0) > time.time()
+        if not ok:
+            return self.reply(403, "Dieser Link ist abgelaufen. Bitte in der App neu exportieren.".encode(), "text/plain; charset=utf-8")
+        q = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+        start, end = q.get("von") or "0001-01-01", q.get("bis", "")
+        cats = {"0": [0], "1": [1]}.get(q.get("katze"), [0, 1])
+        if not is_date(start) or not is_date(end) or start > end:
+            return self.reply(400)
+        if name == "katzentagebuch.pdf":
+            body, ctype, how = make_pdf(state(), start, end, cats, load_photo if q.get("fotos") == "1" else None), "application/pdf", "inline"
+        elif name == "katzentagebuch.csv":
+            body, ctype, how = make_csv(state(), start, end, cats), "text/csv; charset=utf-8", "attachment"
+        else:
+            return self.reply(404)
+        self.reply(200, body, ctype, extra={"Content-Disposition": f'{how}; filename="{name}"'})
 
     def handle_all(self):
         path = self.path.split("?")[0].strip("/")
@@ -196,6 +234,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (WEB / path).read_bytes(), "application/manifest+json")
         if direct and m == "POST" and path == "login":
             return self.login()
+        # Der Link trägt seinen eigenen Schlüssel, weil iOS ihn außerhalb der App öffnet.
+        if m == "GET" and parts[0] == "export" and len(parts) == 3:
+            return self.export(parts[1], parts[2])
         if direct and not self.logged_in():
             if m == "GET" and path in ("", "index.html", "login"):
                 return self.login_page("" if PASSWORD else "Bitte zuerst in Home Assistant unter Konfiguration ein Passwort festlegen.")
@@ -219,6 +260,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self.reply(400)
             body = self.rfile.read(size)
+        if m == "POST" and path == "api/export":
+            return self.reply(200, {"key": new_ticket()})
         if m == "POST" and path == "api/import":
             try:
                 pw = json.loads(body)["passwort"]

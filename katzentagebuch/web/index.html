@@ -33,7 +33,7 @@ header h1{font-size:32px}header .dim{color:#b9d5da}
 #filter [aria-pressed=true]{background:#fff;color:#11434f}
 </style>
 <header><div class="wrap">
-<div class="row sp"><h1>Katzentagebuch</h1><button class="text" id="names">Namen ändern</button></div>
+<div class="row sp"><h1>Katzentagebuch</h1><div class="row" style="gap:0 6px;margin-left:-8px"><button class="text" id="exp">Exportieren</button><button class="text" id="names">Namen ändern</button></div></div>
 <p class="dim" id="hint"></p>
 <button class="text" id="imp" style="padding-inline:0" hidden>Daten aus der alten App übernehmen</button>
 <div id="filter"></div>
@@ -57,6 +57,14 @@ main{padding-top:18px}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:14px;color:var(--dim)}
 .key span{display:inline-flex;gap:5px;align-items:center}
 .sec{border-top:1.5px solid var(--line);padding:14px 0}
+#sum{grid-column:1/-1}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0}summary::-webkit-details-marker{display:none}
+summary>span{flex:1}summary::after{content:"";width:9px;height:9px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}
+details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}details{border-top:1.5px solid var(--line)}details>div{padding-bottom:14px}
+.cols{display:grid;gap:22px}@media(min-width:700px){.cols{grid-template-columns:1fr 1fr;gap:40px}}
+.mix{display:flex;height:16px;border-radius:6px;overflow:hidden;margin:8px 0 10px;background:var(--soft)}
+.when{display:block;width:100%;text-align:left;border:0;border-radius:10px;background:var(--soft);margin-top:6px;font-weight:400}
+a.btn{display:grid;place-items:center;min-height:48px;border-radius:12px;padding:8px 14px;font-weight:700;text-decoration:none;border:1.5px solid var(--btn);color:var(--ink)}a.btn.main{background:var(--btn);color:var(--btnt)}
 .big{width:30px;height:30px;flex:none}
 .item{display:grid;gap:6px;margin-top:10px;background:var(--soft);border-radius:12px;padding:10px 14px}
 .ph{display:flex;gap:8px;overflow-x:auto}.ph img{height:92px;border-radius:8px;cursor:zoom-in}
@@ -65,10 +73,15 @@ main{padding-top:18px}
 .pill::before{content:"";width:12px;height:12px;border-radius:9px;background:var(--c)}
 </style>
 <main class="wrap">
+<section id="heu">
+<div class="row sp"><button id="dprev" aria-label="Vorheriger Tag">‹</button><h2 id="dh" style="text-align:center;flex:1"></h2><button id="dnext" aria-label="Nächster Tag">›</button></div>
+<div id="log" style="margin-top:14px"></div>
+</section>
 <section id="kal">
 <div><div class="row sp"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="mon"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
 <div class="grid" id="grid"></div><div class="key" id="key"></div></div>
 <div id="day"></div>
+<div id="sum"></div>
 </section>
 
 <style>
@@ -89,8 +102,8 @@ main{padding-top:18px}
 </main>
 
 <style>
-nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px max(8px,calc(50vw - 260px)) calc(6px + env(safe-area-inset-bottom));z-index:2}
-nav button{border:0;min-height:50px;background:none}nav [aria-current=true]{background:var(--soft)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,calc(50vw - 260px)) calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav button{padding:4px;border:0;min-height:50px;background:none}nav [aria-current=true]{background:var(--soft)}
 dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 20px));max-height:92dvh;padding:20px;overflow:auto}
 dialog::backdrop{background:#04141aaa}dialog form{display:grid;gap:16px}
 fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;padding:0}
@@ -100,7 +113,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;pa
 #toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 8px 4px 16px;z-index:3;display:flex;align-items:center;gap:8px;width:max-content;max-width:94vw}
 #zoom{background:none;padding:0;width:auto}#zoom img{max-width:94vw;max-height:84dvh;border-radius:12px;display:block}
 </style>
-<nav id="nav"><button data-t="kal">Kalender</button><button data-t="fut">Futter</button><button data-t="fot">Fotos</button></nav>
+<nav id="nav"><button data-t="heu">Notieren</button><button data-t="kal">Kalender</button><button data-t="fut">Futter</button><button data-t="fot">Fotos</button></nav>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="text" id="undo">Rückgängig</button></div>
 
 <dialog id="dlg"><form id="ef"><h2 id="et"></h2>
@@ -121,6 +134,12 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;pa
 <div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
 
 <dialog id="ndlg"><form id="nf"><h2>Wie heißen die beiden?</h2><label>Katze links im Kalender<input id="n0" required maxlength="20"></label><label>Katze rechts im Kalender<input id="n1" required maxlength="20"></label><div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+<dialog id="xdlg"><div style="display:grid;gap:16px"><h2>Exportieren</h2>
+<label>Zeitraum<select id="xr"><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option><option value="m">Monat im Kalender</option><option value="">Alles</option></select></label>
+<label>Katze<select id="xc"></select></label>
+<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="xf" checked style="width:24px;min-height:24px">Fotos ins PDF aufnehmen</label>
+<p id="xs" class="dim" role="status"></p><a class="btn main" id="xp">PDF für den Tierarzt</a><a class="btn" id="xt">Tabelle für Excel oder Numbers</a>
+<button data-close>Schließen</button></div></dialog>
 <dialog id="idlg"><form id="if"><h2>Daten übernehmen</h2><p>Kopiert alle Einträge, Umstellungen und Fotos. In der alten App wird nichts gelöscht.</p>
 <label>Passwort der alten App<input type="password" id="ipw" autocomplete="off" required></label><p id="ierr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
 <div class="row"><button class="main" id="igo">Übernehmen</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
@@ -135,7 +154,7 @@ const today=()=>iso(new Date()),fmt=(s,o)=>D(s).toLocaleDateString('de-DE',o||{d
 const src=p=>'api/photos/'+esc(p);
 const SY=['Augen tränen','Erbrechen','Durchfall','Juckreiz','Niesen','Appetitlos','Katzenklo'],LV=['','leicht','mittel','stark'],KEY='katzentagebuch1';
 let S={names:['Katze 1','Katze 2'],e:[],f:[]};
-let ui={tab:'kal',cat:-1,sel:today(),m:today().slice(0,7)},draft=null,fid=null,old=null,tt;
+let ui={tab:'heu',cat:-1,sel:today(),m:today().slice(0,7)},draft=null,fid=null,old=null,tt;
 // Änderungen landen in einer Warteschlange und gehen einzeln an den Server.
 let loaded=false,Q=[],busy=false,ver=0,rev=null,off=false;try{Q=JSON.parse(localStorage.getItem('katzen-warteschlange'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('katzen-warteschlange',JSON.stringify(Q))}catch{}};
@@ -170,10 +189,29 @@ function cal(){const f=ui.m+'-01',t=today();$('mon').textContent=fmt(f,{month:'l
  $('grid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<b>${x}</b>`).join('')+'<span></span>'.repeat(pad)+Array.from({length:n},(_,i)=>{const d=add(f,i),cs=cats(),fd=cs.some(c=>foodOn(d,c).length),ph=cs.some(c=>at(d,c).some(e=>e.photos.length));
  return`<button class="day ${d==ui.sel?'sel':''} ${d==t?'now':''}" data-d="${d}" ${d>t?'disabled':''} aria-label="${fmt(d,{day:'numeric',month:'long'})}: ${cs.map(c=>esc(S.names[c])+' '+word(lev(at(d,c)))).join(', ')}${fd?', Futterumstellung':''}${ph?', mit Foto':''}"><span>${i+1}</span><i>${d>t?'':cs.map(c=>head(lev(at(d,c)))).join('')}</i>${ph?'<em></em>':''}${fd?'<u></u>':''}</button>`}).join('');
  $('key').innerHTML=[[0,'normal'],[1,'leicht'],[2,'mittel'],[3,'stark'],[-1,'nichts notiert']].map(([l,w])=>`<span>${head(l)}${w}</span>`).join('')+'<span><i style="width:18px;height:7px;background:var(--food)"></i>anderes Futter</span><span><i style="width:7px;height:7px;border-radius:9px;background:var(--ink)"></i>Foto</span>'}
-function day(){const d=ui.sel;$('day').innerHTML=`<h2 style="margin-bottom:12px">${d==today()?'Heute, ':''}${fmt(d,{weekday:d==today()?undefined:'long',day:'numeric',month:'long'})}</h2>`+cats().map(c=>{const l=at(d,c),v=lev(l),f=foodOn(d,c);
- return`<div class="sec"><div class="row">${head(v,'big')}<div><h3>${esc(S.names[c])}</h3><small>${word(v)}</small></div></div>${f.map(x=>`<p class="tag">Futter: ${esc(x.name)}, Tag ${Math.round((D(d)-D(x.start))/864e5)+1}</p>`).join('')}
- ${l.filter(e=>Object.keys(e.sy).length||e.note||e.photos.length).map(e=>`<div class="item">${Object.keys(e.sy).map(s=>`<div><span class="pill" style="--c:var(--s${e.sy[s]})">${esc(s)}, ${LV[e.sy[s]]}</span> <small>${trend(e,s)}</small></div>`).join('')}${e.note?`<p>${esc(e.note)}</p>`:''}${e.photos.length?`<div class="ph">${e.photos.map(p=>`<img src="${src(p)}" alt="Foto zum Eintrag" data-z>`).join('')}</div>`:''}<div><button class="text" data-edit="${e.id}">Bearbeiten</button><button class="text" data-del="${e.id}">Löschen</button></div></div>`).join('')}
- <div class="row" style="margin-top:12px">${v<0?`<button class="main" data-ok="${c}">Alles normal</button>`:''}<button data-new="${c}">Auffälligkeit notieren</button></div></div>`}).join('')}
+const opened=new Set();document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)opened[e.target.open?'add':'delete'](k)},true);
+const isOpen=k=>`data-k="${esc(k)}" ${opened.has(k)?'open':''}`;
+const title=d=>(d==today()?'Heute, ':d==add(today(),-1)?'Gestern, ':'')+fmt(d,{weekday:d>=add(today(),-1)?undefined:'long',day:'numeric',month:'long'});
+const food=(d,c)=>foodOn(d,c).map(x=>`<p class="tag">Futter: ${esc(x.name)}, Tag ${Math.round((D(d)-D(x.start))/864e5)+1}</p>`).join('');
+const items=(l,edit)=>l.filter(e=>Object.keys(e.sy).length||e.note||e.photos.length).map(e=>`<div class="item">${Object.keys(e.sy).map(s=>`<div><span class="pill" style="--c:var(--s${e.sy[s]})">${esc(s)}, ${LV[e.sy[s]]}</span> <small>${trend(e,s)}</small></div>`).join('')}${e.note?`<p style="white-space:pre-line">${esc(e.note)}</p>`:''}${e.photos.length?`<div class="ph">${e.photos.map(p=>`<img src="${src(p)}" alt="Foto zum Eintrag" data-z>`).join('')}</div>`:''}${edit?`<div><button class="text" data-edit="${e.id}">Bearbeiten</button><button class="text" data-del="${e.id}">Löschen</button></div>`:''}</div>`).join('');
+function day(){const d=ui.sel,cs=cats();
+ // Notieren
+ $('dh').textContent=title(d);$('dnext').disabled=d>=today();
+ $('log').innerHTML=(cs.length>1&&cs.every(c=>!at(d,c).length)?'<button class="main" data-ok="01" style="width:100%;min-height:54px;margin-bottom:14px">Bei beiden alles normal</button>':'')+`<div class="cols">${cs.map(c=>{const l=at(d,c),v=lev(l);
+ return`<div class="sec"><div class="row">${head(v,'big')}<div><h3>${esc(S.names[c])}</h3><small>${word(v)}</small></div></div>${food(d,c)}
+ <div class="row" style="margin-top:12px"><button data-new="${c}" class="main">Auffälligkeit notieren</button>${v<0?`<button data-ok="${c}">Alles normal</button>`:''}</div>${items(l,true)}</div>`}).join('')}</div>`;
+ // Kalender: Kurzfassung des Tages zum Aufklappen
+ $('day').innerHTML=`<h2 style="margin-bottom:12px">${title(d)}</h2>`+cs.map(c=>{const l=at(d,c),v=lev(l),sy=[...new Set(l.flatMap(e=>Object.keys(e.sy)))],extra=items(l),t=`<h3>${esc(S.names[c])}</h3><small>${sy.length?esc(sy.join(', ')):extra?'Notiz':word(v)}</small>`;
+ return extra?`<details ${isOpen('t'+c)}><summary>${head(v,'big')}<span>${t}</span></summary><div>${food(d,c)}${extra}</div></details>`:`<div class="sec"><div class="row">${head(v,'big')}<div>${t}</div></div>${food(d,c)}</div>`}).join('')+'<button data-log style="margin-top:8px">Diesen Tag bearbeiten</button>';
+ month()}
+function month(){const m=ui.m,cs=cats(),n=x=>x==1?'1 Tag':x+' Tage';
+ $('sum').innerHTML=`<h2 style="margin-bottom:14px">${fmt(m+'-01',{month:'long'})} im Überblick</h2><div class="cols">${cs.map(c=>{const l=S.e.filter(e=>e.cat==c&&e.date.startsWith(m)),ds=[...new Set(l.map(e=>e.date))],k=[0,0,0,0],sy={};
+ for(const d of ds)k[lev(l.filter(e=>e.date==d))]++;
+ for(const e of l)for(const s in e.sy){const o=sy[s]??={};if(!o[e.date]||o[e.date].l<e.sy[s])o[e.date]={l:e.sy[s],note:e.note||o[e.date]?.note||''}}
+ const rows=Object.entries(sy).sort((a,b)=>Object.keys(b[1]).length-Object.keys(a[1]).length);
+ return`<div><h3>${esc(S.names[c])}</h3>${ds.length?`<div class="mix" aria-hidden="true">${k.map((x,i)=>`<i style="flex:${x};background:var(--${i?'s'+i:'ok'})"></i>`).join('')}</div><p>${n(ds.length)} notiert: ${k[0]} normal, ${ds.length-k[0]} auffällig</p>`:'<p class="dim">In diesem Monat ist noch nichts notiert.</p>'}
+ <div style="margin-top:12px">${rows.map(([s,o])=>{const q=Object.keys(o).sort().reverse(),x=Math.max(...q.map(d=>o[d].l));return`<details ${isOpen('m'+c+s)}><summary>${head(x)}<span><b>${esc(s)}</b><br><small>${n(q.length)}, höchstens ${LV[x]}</small></span></summary><div>${q.map(d=>`<button class="when" data-go="${d}"><span class="pill" style="--c:var(--s${o[d].l})">${fmt(d,{weekday:'short',day:'numeric',month:'short'})}, ${LV[o[d].l]}</span>${o[d].note?'<br>'+esc(o[d].note.length>90?o[d].note.slice(0,90)+' …':o[d].note):''}</button>`).join('')}</div></details>`}).join('')}</div></div>`}).join('')}</div>`}
+const go=d=>{ui.sel=d;ui.m=d.slice(0,7);ui.tab='kal';for(const c of[0,1])opened.add('t'+c);draw();$('day').scrollIntoView({block:'nearest'})};
 function foods(){const all=[...new Set([...SY,...S.e.flatMap(e=>Object.keys(e.sy))])],cur=$('sym').value||SY[0];$('sym').innerHTML=all.map(s=>`<option ${s==cur?'selected':''}>${esc(s)}</option>`).join('');
  const rate=(c,a,b)=>{let n=0,k=0;for(let d=a;d<=b;d=add(d,1)){const l=at(d,c);if(l.length){n++;if(l.some(e=>e.sy[cur]))k++}}return[k,n]};
  const L=S.f.filter(f=>cats().some(c=>hits(f,c))).sort((a,b)=>b.start.localeCompare(a.start)),t=today();
@@ -192,6 +230,12 @@ $('ef').onsubmit=e=>{e.preventDefault();const o=$('eother').value.trim(),sy={};f
  $('dlg').close();change('Gespeichert.',()=>{S.e=S.e.filter(y=>y.id!=x.id&&!(y.date==x.date&&y.cat==x.cat&&!Object.keys(y.sy).length&&!y.note&&!y.photos.length));S.e.push(x)})};
 function openF(f){fid=f?.id||null;$('fcat').innerHTML=[2,0,1].map(i=>`<option value="${i}">${esc(S.names[i]||'Beide')}</option>`).join('');$('fcat').value=f?f.cat:2;$('fname').value=f?.name||'';$('fstart').value=f?.start||today();$('fend').value=f?.end||'';$('ferr').hidden=true;$('fdlg').showModal()}
 $('ff').onsubmit=e=>{e.preventDefault();const x={id:fid||uid(),cat:+$('fcat').value,name:$('fname').value.trim(),start:$('fstart').value,end:$('fend').value||null};if(!x.name||(x.end&&x.end<x.start)){$('ferr').textContent=x.name?'Das Ende liegt vor dem Anfang.':'Bitte kurz beschreiben, was anders ist.';$('ferr').hidden=false;return}$('fdlg').close();change('Umstellung gespeichert.',()=>{S.f=S.f.filter(f=>f.id!=x.id);S.f.push(x)})};
+// Export: iOS öffnet den Link außerhalb der App, deshalb steckt ein kurz gültiger Schlüssel darin.
+let xk='';function links(){const r=$('xr').value,t=today(),von=r=='m'?ui.m+'-01':r?add(t,1-r):'';let bis=t;if(r=='m'){const e=iso(new Date(+ui.m.slice(0,4),+ui.m.slice(5),0));if(e<t)bis=e}
+ for(const[i,f]of[['xp','pdf'],['xt','csv']]){const a=$(i);if(!xk){a.removeAttribute('href');continue}a.href=`export/${xk}/katzentagebuch.${f}?von=${von}&bis=${bis}&katze=${$('xc').value}&fotos=${$('xf').checked?1:0}`;if(location.pathname=='/')a.target='_blank';else a.download='katzentagebuch.'+f}}
+$('exp').onclick=async()=>{xk='';$('xc').innerHTML=[-1,0,1].map(i=>`<option value="${i}">${esc(S.names[i]||'Beide')}</option>`).join('');$('xc').value=ui.cat;links();$('xs').textContent='Wird vorbereitet …';$('xdlg').showModal();
+ try{if(Q.length)await sync();const r=await fetch('api/export',{method:'POST',body:'{}'});login(r);if(!r.ok)throw 0;xk=(await r.json()).key;$('xs').textContent=Q.length?'Achtung: Einige Änderungen sind noch nicht gespeichert und fehlen im Export.':'Die Links gelten 15 Minuten.'}catch{$('xs').textContent='Keine Verbindung. Export ist gerade nicht möglich.'}links()};
+$('xr').onchange=$('xc').onchange=$('xf').onchange=links;
 $('imp').onclick=()=>{$('ipw').value='';$('ierr').hidden=true;$('idlg').showModal()};
 $('if').onsubmit=async e=>{e.preventDefault();const g=$('igo');g.disabled=true;g.textContent='Wird übernommen …';let r,m='';
  try{r=await fetch('api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passwort:$('ipw').value})});if(r.ok){const n=await r.json();$('idlg').close();toast(`Übernommen: ${n.e} Einträge, ${n.f} Umstellungen, ${n.photos} Fotos.`);rev=null;await sync()}else m=r.status==403?'Das Passwort der alten App stimmt nicht.':r.status==409?'Hier stehen schon Einträge, deshalb wird nichts übernommen.':'Die alte App ist nicht erreichbar. Läuft sie noch?'}catch{m='Keine Verbindung.'}
@@ -201,17 +245,20 @@ $('names').onclick=()=>{$('n0').value=S.names[0];$('n1').value=S.names[1];$('ndl
 $('nf').onsubmit=e=>{e.preventDefault();$('ndlg').close();change('Namen gespeichert.',()=>{S.names=[0,1].map(i=>$('n'+i).value.trim()||'Katze '+(i+1))})};
 $('filter').onclick=e=>{const b=e.target.closest('button');if(b){ui.cat=+b.dataset.c;draw()}};
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){ui.tab=b.dataset.t;draw();scrollTo(0,0)}};
-const mv=n=>{const d=D(ui.m+'-01');d.setMonth(d.getMonth()+n);ui.m=iso(d).slice(0,7);cal()};$('prev').onclick=()=>mv(-1);$('next').onclick=()=>mv(1);
+const mv=n=>{const d=D(ui.m+'-01');d.setMonth(d.getMonth()+n);ui.m=iso(d).slice(0,7);cal();month()};$('prev').onclick=()=>mv(-1);$('next').onclick=()=>mv(1);
 $('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b){ui.sel=b.dataset.d;cal();day();if(innerWidth<860)$('day').scrollIntoView({block:'nearest',behavior:'smooth'})}};
-$('day').onclick=e=>{const b=e.target,q=b.dataset;if('z'in q){$('zoom').firstChild.src=b.src;$('zoom').showModal()}
- else if(q.ok)change('Alles normal notiert.',()=>S.e.push({id:uid(),date:ui.sel,cat:+q.ok,sy:{},note:'',photos:[]}));
+$('sum').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)};
+const shift=n=>{ui.sel=add(ui.sel,n);ui.m=ui.sel.slice(0,7);cal();day()};$('dprev').onclick=()=>shift(-1);$('dnext').onclick=()=>shift(1);
+$('day').onclick=$('log').onclick=e=>{const b=e.target,q=b.dataset;if('log'in q){ui.tab='heu';draw();scrollTo(0,0);return}if('z'in q){$('zoom').firstChild.src=b.src;$('zoom').showModal()}
+ else if(q.ok)change('Alles normal notiert.',()=>{for(const c of q.ok)S.e.push({id:uid(),date:ui.sel,cat:+c,sy:{},note:'',photos:[]})});
  else if(q.new)open({date:ui.sel,cat:+q.new,sy:{},note:'',photos:[]});
  else if(q.edit)open(structuredClone(S.e.find(x=>x.id==q.edit)));
  else if(q.del)change('Eintrag gelöscht.',()=>S.e=S.e.filter(x=>x.id!=q.del))};
 $('foods').onclick=e=>{const q=e.target.dataset;if(q.fe)change('Wieder normales Futter.',()=>{const f=S.f.find(x=>x.id==q.fe),y=add(today(),-1);f.end=y<f.start?f.start:y});else if(q.fx)openF(S.f.find(x=>x.id==q.fx));else if(q.fd)change('Umstellung gelöscht.',()=>S.f=S.f.filter(x=>x.id!=q.fd))};
-$('pics').onclick=e=>{const b=e.target.closest('[data-go]');if(b){ui.sel=b.dataset.go;ui.m=ui.sel.slice(0,7);ui.tab='kal';draw()}};
+$('pics').onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)};
 document.addEventListener('click',e=>{if('close'in e.target.dataset)e.target.closest('dialog').close()});
-apply(Q);draw();sync();setInterval(()=>document.hidden||sync(),20000);
-document.addEventListener('visibilitychange',()=>document.hidden||sync());
+apply(Q);draw();sync();// Bleibt die App über Nacht offen, springt sie auf den neuen Tag.
+let last=today();const wake=()=>{if(document.hidden)return;const t=today();if(t!=last&&!document.querySelector('dialog[open]')){if(ui.sel==last){ui.sel=t;ui.m=t.slice(0,7)}last=t;draw()}sync()};
+setInterval(wake,20000);document.addEventListener('visibilitychange',wake);
 }
 </script></body></html>
