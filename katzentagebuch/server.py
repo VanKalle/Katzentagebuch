@@ -39,6 +39,11 @@ db.execute("CREATE TABLE IF NOT EXISTS docs(kind TEXT, id TEXT, body TEXT, PRIMA
 db.execute("CREATE TABLE IF NOT EXISTS meta(rev INTEGER)")
 if not db.execute("SELECT 1 FROM meta").fetchone():
     db.execute("INSERT INTO meta VALUES(0)")
+# Startkategorien für Aufgaben, nur beim allerersten Mal. Danach frei änderbar.
+if not db.execute("SELECT 1 FROM docs WHERE kind='seed'").fetchone():
+    for i, n in (("g-klo", "Katzenklo"), ("g-med", "Medikamente"), ("g-pflege", "Pflege")):
+        db.execute("INSERT OR IGNORE INTO docs VALUES('g',?,?)", (i, json.dumps({"id": i, "name": n}, ensure_ascii=False)))
+    db.execute("INSERT INTO docs VALUES('seed','g','1')")
 db.commit()
 
 
@@ -66,6 +71,20 @@ def valid(kind, id_, v):
                 and all(text(k, 100) and type(n) is int and n in (1, 2, 3) for k, n in v["sy"].items())
                 and isinstance(v["photos"], list) and len(v["photos"]) <= 50
                 and all(isinstance(p, str) and PHOTO.fullmatch(p) for p in v["photos"]))
+    if kind == "g":
+        return set(v) == {"id", "name"} and text(v["name"], 60) and bool(v["name"])
+    if kind == "d":  # abgehakt: "date" ist der geplante Tag, "on"/"at" wann es wirklich war
+        return (set(v) == {"id", "t", "date", "slot", "on", "at"} and isinstance(v["t"], str) and bool(ID.fullmatch(v["t"]))
+                and is_date(v["date"]) and is_date(v["on"]) and type(v["slot"]) is int and 0 <= v["slot"] <= 2
+                and isinstance(v["at"], str) and bool(re.fullmatch(r"(\d\d:\d\d)?", v["at"])))
+    if kind == "t":
+        return (set(v) == {"id", "name", "g", "cat", "kind", "n", "wd", "slots", "start", "end", "note", "off"}
+                and text(v["name"], 200) and bool(v["name"]) and text(v["g"], 64) and text(v["note"], 2000)
+                and type(v["cat"]) is int and v["cat"] in (0, 1, 2) and v["kind"] in ("day", "days", "week", "months", "once")
+                and type(v["n"]) is int and 1 <= v["n"] <= 365 and type(v["slots"]) is int and 1 <= v["slots"] <= 3
+                and isinstance(v["wd"], list) and all(type(x) is int and 0 <= x <= 6 for x in v["wd"])
+                and (v["kind"] != "week" or bool(v["wd"])) and type(v["off"]) is bool and is_date(v["start"])
+                and (v["end"] is None or (is_date(v["end"]) and v["end"] >= v["start"])))
     return (set(v) == {"id", "cat", "name", "start", "end"} and type(v["cat"]) is int
             and v["cat"] in (0, 1, 2) and text(v["name"], 200) and is_date(v["start"])
             and (v["end"] is None or (is_date(v["end"]) and v["end"] >= v["start"])))
@@ -75,11 +94,11 @@ def state():
     with lock:
         rows = db.execute("SELECT kind, body FROM docs").fetchall()
         rev = db.execute("SELECT rev FROM meta").fetchone()[0]
-    out = {"rev": rev, "names": ["Katze 1", "Katze 2"], "e": [], "f": []}
+    out = {"rev": rev, "names": ["Katze 1", "Katze 2"], "e": [], "f": [], "t": [], "g": [], "d": []}
     for kind, body in rows:
         if kind == "names":
             out["names"] = json.loads(body)
-        else:
+        elif kind in out:
             out[kind].append(json.loads(body))
     return out
 
@@ -245,6 +264,11 @@ class Handler(BaseHTTPRequestHandler):
         if m == "GET" and path in ("", "index.html"):
             return self.reply(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
         if m == "GET" and path == "api/state":
+            # Unverändert? Dann reicht die Versionsnummer.
+            with lock:
+                rev = db.execute("SELECT rev FROM meta").fetchone()[0]
+            if self.path.partition("?")[2] == f"rev={rev}":
+                return self.reply(200, {"rev": rev})
             return self.reply(200, state())
         if m == "GET" and parts[:2] == ["api", "photos"] and len(parts) == 3 and PHOTO.fullmatch(parts[2]):
             f = PHOTOS / parts[2]
@@ -274,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             name = uuid.uuid4().hex + ".jpg"
             (PHOTOS / name).write_bytes(body)
             return self.reply(200, {"id": name})
-        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("e", "f", "names") and ID.fullmatch(parts[2]):
+        if len(parts) == 3 and parts[0] == "api" and parts[1] in ("e", "f", "t", "g", "d", "names") and ID.fullmatch(parts[2]):
             _, kind, id_ = parts
             if m == "DELETE" and kind != "names":
                 write(kind, id_, None)

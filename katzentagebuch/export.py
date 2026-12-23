@@ -183,6 +183,14 @@ def make_pdf(state, start, end, cats, load_photo):
             p.text("Futterumstellungen", 12, "F2", after=2)
             for f in own:
                 p.text(f"{f['name']}: {de(f['start'])} bis {de(f['end']) if f['end'] else 'heute, läuft noch'}", indent=10, after=1)
+        tasks = [t for t in state.get("t", []) if t["cat"] in (2, c)]
+        done = [(t, sorted(d["on"] for d in state["d"] if d["t"] == t["id"] and start <= d["on"] <= end)) for t in tasks]
+        done = [i for i in done if i[1]]
+        if done:
+            p.y -= 6
+            p.text("Erledigte Aufgaben", 12, "F2", after=2)
+            for t, on in done:
+                p.text(f"{t['name']}: {len(on)}-mal, zuletzt am {de(on[-1])}" + (f" ({t['note']})" if t["note"] else ""), indent=10, after=1)
         log = [x for x in mine if x["sy"] or x["note"] or x["photos"]]
         if log:
             p.y -= 6

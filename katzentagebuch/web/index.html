@@ -77,6 +77,15 @@ a.btn{display:grid;place-items:center;min-height:48px;border-radius:12px;padding
 <div class="row sp"><button id="dprev" aria-label="Vorheriger Tag">‹</button><h2 id="dh" style="text-align:center;flex:1"></h2><button id="dnext" aria-label="Nächster Tag">›</button></div>
 <div id="log" style="margin-top:14px"></div>
 </section>
+<style>
+#nopen{position:absolute;top:0;right:4px;min-width:20px;height:20px;border-radius:10px;background:var(--s3);color:#fff;font-size:13px;line-height:20px;padding:0 5px}#nopen:empty{display:none}
+.task{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1.5px solid var(--line)}.task>div{flex:1}.late{color:light-dark(#b3261e,#ff9d94);font-weight:700}
+.tick{display:inline-flex;align-items:center;gap:8px;border-radius:24px;padding:6px 14px 6px 8px;white-space:nowrap}
+.tick::before{content:"";width:26px;height:26px;border-radius:20px;border:2px solid var(--dim);flex:none}
+.tick[aria-pressed=true]{background:var(--soft)}.tick[aria-pressed=true]::before{border-color:var(--ok);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310292f' stroke-width='3.500'%3E%3Cpath d='M5 13l5 5 9-11'/%3E%3C/svg%3E") center/20px no-repeat}
+#auf h3{margin:22px 0 8px}.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.wd button{padding:4px 0}.wd [aria-pressed=true]{background:var(--btn);color:var(--btnt)}
+</style>
+<section id="auf"><div class="row sp"><h2>Aufgaben</h2><button class="main" id="newtask">Neue Aufgabe</button></div><div id="tasks"></div></section>
 <section id="kal">
 <div><div class="row sp"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="mon"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
 <div class="grid" id="grid"></div><div class="key" id="key"></div></div>
@@ -102,8 +111,8 @@ a.btn{display:grid;place-items:center;min-height:48px;border-radius:12px;padding
 </main>
 
 <style>
-nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,calc(50vw - 260px)) calc(6px + env(safe-area-inset-bottom));z-index:2}
-nav button{padding:4px;border:0;min-height:50px;background:none}nav [aria-current=true]{background:var(--soft)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px max(8px,calc(50vw - 260px)) calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav button{padding:4px 1px;font-size:14px;position:relative;border:0;min-height:50px;background:none}nav [aria-current=true]{background:var(--soft)}
 dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 20px));max-height:92dvh;padding:20px;overflow:auto}
 dialog::backdrop{background:#04141aaa}dialog form{display:grid;gap:16px}
 fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;padding:0}
@@ -113,7 +122,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;pa
 #toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 8px 4px 16px;z-index:3;display:flex;align-items:center;gap:8px;width:max-content;max-width:94vw}
 #zoom{background:none;padding:0;width:auto}#zoom img{max-width:94vw;max-height:84dvh;border-radius:12px;display:block}
 </style>
-<nav id="nav"><button data-t="heu">Notieren</button><button data-t="kal">Kalender</button><button data-t="fut">Futter</button><button data-t="fot">Fotos</button></nav>
+<nav id="nav"><button data-t="heu">Notieren</button><button data-t="auf">Aufgaben<span id="nopen"></span></button><button data-t="kal">Kalender</button><button data-t="fut">Futter</button><button data-t="fot">Fotos</button></nav>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="text" id="undo">Rückgängig</button></div>
 
 <dialog id="dlg"><form id="ef"><h2 id="et"></h2>
@@ -133,6 +142,21 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;pa
 <p id="ferr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
 <div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
 
+<dialog id="tdlg"><form id="tf"><h2 id="tt">Aufgabe</h2>
+<label>Was ist zu tun?<input id="tname" required maxlength="200" placeholder="z. B. Tablette geben"></label>
+<label>Kategorie<select id="tg"></select></label>
+<label id="tgnl">Name der neuen Kategorie<input id="tgn" maxlength="60"></label>
+<label>Für wen?<select id="tcat"></select></label>
+<label>Wie oft?<select id="tk"><option value="day">Täglich</option><option value="days">Alle paar Tage</option><option value="week">An bestimmten Wochentagen</option><option value="months">Alle paar Monate</option><option value="once">Einmalig</option></select></label>
+<label id="tnl"><span id="tnt"></span><input id="tn" type="number" inputmode="numeric" min="1" max="365"></label>
+<fieldset id="twl"><legend>Welche Tage?</legend><div class="wd" id="twd"></div></fieldset>
+<label id="tsl">Wie oft am Tag?<select id="ts"><option value="1">Einmal</option><option value="2">Morgens und abends</option><option value="3">Morgens, mittags und abends</option></select></label>
+<label><span id="tstart0"></span><input id="tstart" type="date" required></label>
+<label id="tel">Bis wann? (leer lassen, wenn es dauerhaft ist)<input id="tend" type="date"></label>
+<label>Hinweis<textarea id="tnote" rows="2" maxlength="2000" placeholder="z. B. nach Anweisung vom Tierarzt, mit Futter"></textarea></label>
+<p id="terr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
+<div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+<dialog id="gdlg"><div style="display:grid;gap:14px"><h2>Kategorien</h2><div id="gl" style="display:grid;gap:8px"></div><form id="gf" class="row" style="display:flex"><input id="gn" aria-label="Neue Kategorie" placeholder="Neue Kategorie" maxlength="60" required style="flex:1"><button class="main">Anlegen</button></form><p class="dim">Wird eine Kategorie gelöscht, bleiben ihre Aufgaben erhalten.</p><button data-close>Fertig</button></div></dialog>
 <dialog id="ndlg"><form id="nf"><h2>Wie heißen die beiden?</h2><label>Katze links im Kalender<input id="n0" required maxlength="20"></label><label>Katze rechts im Kalender<input id="n1" required maxlength="20"></label><div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
 <dialog id="xdlg"><div style="display:grid;gap:16px"><h2>Exportieren</h2>
 <label>Zeitraum<select id="xr"><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option><option value="m">Monat im Kalender</option><option value="">Alles</option></select></label>
@@ -153,12 +177,12 @@ const D=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)},add=
 const today=()=>iso(new Date()),fmt=(s,o)=>D(s).toLocaleDateString('de-DE',o||{day:'numeric',month:'short'}),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const src=p=>'api/photos/'+esc(p);
 const SY=['Augen tränen','Erbrechen','Durchfall','Juckreiz','Niesen','Appetitlos','Katzenklo'],LV=['','leicht','mittel','stark'],KEY='katzentagebuch1';
-let S={names:['Katze 1','Katze 2'],e:[],f:[]};
+let S={names:['Katze 1','Katze 2'],e:[],f:[],t:[],g:[],d:[]};
 let ui={tab:'heu',cat:-1,sel:today(),m:today().slice(0,7)},draft=null,fid=null,old=null,tt;
 // Änderungen landen in einer Warteschlange und gehen einzeln an den Server.
 let loaded=false,Q=[],busy=false,ver=0,rev=null,off=false;try{Q=JSON.parse(localStorage.getItem('katzen-warteschlange'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('katzen-warteschlange',JSON.stringify(Q))}catch{}};
-function diff(a,b){const o=[];for(const k of['e','f']){const m=new Map(a[k].map(x=>[x.id,JSON.stringify(x)]));for(const x of b[k]){if(m.get(x.id)!==JSON.stringify(x))o.push({k,id:x.id,v:x});m.delete(x.id)}for(const id of m.keys())o.push({k,id,v:null})}
+function diff(a,b){const o=[];for(const k of['e','f','t','g','d']){const m=new Map(a[k].map(x=>[x.id,JSON.stringify(x)]));for(const x of b[k]){if(m.get(x.id)!==JSON.stringify(x))o.push({k,id:x.id,v:x});m.delete(x.id)}for(const id of m.keys())o.push({k,id,v:null})}
  if(JSON.stringify(a.names)!==JSON.stringify(b.names))o.push({k:'names',id:'names',v:b.names});return o}
 function apply(o){for(const x of o)if(x.k=='names')S.names=x.v;else{S[x.k]=S[x.k].filter(y=>y.id!=x.id);if(x.v)S[x.k].push(x.v)}}
 // Direkt aufgerufen und abgemeldet: neu laden zeigt die Anmeldung, die Warteschlange bleibt erhalten.
@@ -166,8 +190,8 @@ const login=r=>{if(r.status==401&&location.pathname=='/')location.reload()};
 async function sync(){if(busy)return;busy=true;try{
  while(Q.length){const o=Q[0],r=await fetch(`api/${o.k}/${o.id}`,{method:o.v?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:o.v?JSON.stringify(o.v):undefined});
   login(r);if(r.status==400)toast('Eine Änderung wurde vom Server abgelehnt.');else if(!r.ok)throw 0;Q.shift();keep()}
- const v=ver,r=await fetch('api/state',{cache:'no-store'});login(r);if(!r.ok)throw 0;const n=await r.json();off=false;
- if(v==ver&&!Q.length&&n.rev!==rev&&!document.querySelector('dialog[open]')){loaded=true;rev=n.rev;S={names:n.names,e:n.e,f:n.f};draw()}
+ const v=ver,r=await fetch('api/state'+(rev===null?'':'?rev='+rev),{cache:'no-store'});login(r);if(!r.ok)throw 0;const n=await r.json();off=false;
+ if(v==ver&&!Q.length&&n.rev!==rev&&!document.querySelector('dialog[open]')){loaded=true;rev=n.rev;S={names:n.names,e:n.e,f:n.f,t:n.t,g:n.g,d:n.d};draw()}
  }catch{off=true}busy=false;hint();if(Q.length&&!off)sync()}
 function push(o){ver++;rev=null;Q.push(...o);keep();sync()}
 const hint=()=>{$('hint').textContent=off?(Q.length?`Keine Verbindung. Änderungen in der Warteschlange: ${Q.length}.`:'Keine Verbindung zum Speicher.'):'Alles gespeichert.'};
@@ -183,7 +207,7 @@ function draw(){
  hint();$('imp').hidden=!loaded||S.e.length+S.f.length>0;
  $('filter').innerHTML=[[-1,'Beide'],[0,S.names[0]],[1,S.names[1]]].map(([v,n])=>`<button data-c="${v}" aria-pressed="${ui.cat==v}">${esc(n)}</button>`).join('');
  for(const b of $('nav').children){b.setAttribute('aria-current',b.dataset.t==ui.tab);$(b.dataset.t).hidden=b.dataset.t!=ui.tab}
- cal();day();foods();pics()}
+ cal();day();tasks();foods();pics()}
 function cal(){const f=ui.m+'-01',t=today();$('mon').textContent=fmt(f,{month:'long',year:'numeric'});$('next').disabled=ui.m>=t.slice(0,7);
  const n=new Date(+ui.m.slice(0,4),+ui.m.slice(5),0).getDate(),pad=(D(f).getDay()+6)%7;
  $('grid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<b>${x}</b>`).join('')+'<span></span>'.repeat(pad)+Array.from({length:n},(_,i)=>{const d=add(f,i),cs=cats(),fd=cs.some(c=>foodOn(d,c).length),ph=cs.some(c=>at(d,c).some(e=>e.photos.length));
@@ -202,7 +226,7 @@ function day(){const d=ui.sel,cs=cats();
  <div class="row" style="margin-top:12px"><button data-new="${c}" class="main">Auffälligkeit notieren</button>${v<0?`<button data-ok="${c}">Alles normal</button>`:''}</div>${items(l,true)}</div>`}).join('')}</div>`;
  // Kalender: Kurzfassung des Tages zum Aufklappen
  $('day').innerHTML=`<h2 style="margin-bottom:12px">${title(d)}</h2>`+cs.map(c=>{const l=at(d,c),v=lev(l),sy=[...new Set(l.flatMap(e=>Object.keys(e.sy)))],extra=items(l),t=`<h3>${esc(S.names[c])}</h3><small>${sy.length?esc(sy.join(', ')):extra?'Notiz':word(v)}</small>`;
- return extra?`<details ${isOpen('t'+c)}><summary>${head(v,'big')}<span>${t}</span></summary><div>${food(d,c)}${extra}</div></details>`:`<div class="sec"><div class="row">${head(v,'big')}<div>${t}</div></div>${food(d,c)}</div>`}).join('')+'<button data-log style="margin-top:8px">Diesen Tag bearbeiten</button>';
+ return extra?`<details ${isOpen('t'+c)}><summary>${head(v,'big')}<span>${t}</span></summary><div>${food(d,c)}${extra}</div></details>`:`<div class="sec"><div class="row">${head(v,'big')}<div>${t}</div></div>${food(d,c)}</div>`}).join('')+doneOn(d)+'<button data-log style="margin-top:8px">Diesen Tag bearbeiten</button>';
  month()}
 function month(){const m=ui.m,cs=cats(),n=x=>x==1?'1 Tag':x+' Tage';
  $('sum').innerHTML=`<h2 style="margin-bottom:14px">${fmt(m+'-01',{month:'long'})} im Überblick</h2><div class="cols">${cs.map(c=>{const l=S.e.filter(e=>e.cat==c&&e.date.startsWith(m)),ds=[...new Set(l.map(e=>e.date))],k=[0,0,0,0],sy={};
@@ -212,6 +236,65 @@ function month(){const m=ui.m,cs=cats(),n=x=>x==1?'1 Tag':x+' Tage';
  return`<div><h3>${esc(S.names[c])}</h3>${ds.length?`<div class="mix" aria-hidden="true">${k.map((x,i)=>`<i style="flex:${x};background:var(--${i?'s'+i:'ok'})"></i>`).join('')}</div><p>${n(ds.length)} notiert: ${k[0]} normal, ${ds.length-k[0]} auffällig</p>`:'<p class="dim">In diesem Monat ist noch nichts notiert.</p>'}
  <div style="margin-top:12px">${rows.map(([s,o])=>{const q=Object.keys(o).sort().reverse(),x=Math.max(...q.map(d=>o[d].l));return`<details ${isOpen('m'+c+s)}><summary>${head(x)}<span><b>${esc(s)}</b><br><small>${n(q.length)}, höchstens ${LV[x]}</small></span></summary><div>${q.map(d=>`<button class="when" data-go="${d}"><span class="pill" style="--c:var(--s${o[d].l})">${fmt(d,{weekday:'short',day:'numeric',month:'short'})}, ${LV[o[d].l]}</span>${o[d].note?'<br>'+esc(o[d].note.length>90?o[d].note.slice(0,90)+' …':o[d].note):''}</button>`).join('')}</div></details>`}).join('')}</div></div>`}).join('')}</div>`}
 const go=d=>{ui.sel=d;ui.m=d.slice(0,7);ui.tab='kal';for(const c of[0,1])opened.add('t'+c);draw();$('day').scrollIntoView({block:'nearest'})};
+// Aufgaben
+const WD=['Mo','Di','Mi','Do','Fr','Sa','So'],wday=d=>(D(d).getDay()+6)%7,SL=[[''],['morgens','abends'],['morgens','mittags','abends']];
+const addM=(d,n)=>{const x=D(d),t=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(t,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return iso(x)};
+const did=(t,d,s)=>`${t}_${d}_${s}`,who=c=>c==2?'Beide':S.names[c],gname=t=>S.g.find(g=>g.id==t.g)?.name||'Ohne Kategorie';
+const rhythm=t=>({day:'täglich',days:t.n==1?'jeden Tag':`alle ${t.n} Tage`,week:t.wd.map(i=>WD[i]).join(', '),months:t.n==1?'jeden Monat':`alle ${t.n} Monate`,once:'einmalig am '+fmt(t.start)}[t.kind])+(t.slots>1?', '+SL[t.slots-1].join(' und '):'');
+// Liefert, welcher geplante Tag gerade dran ist, was davon offen ist und wann es das nächste Mal so weit ist.
+function plan(t,T=today()){const dn=S.d.filter(d=>d.t==t.id),has=(d,s)=>dn.find(x=>x.date==d&&x.slot==s),lim=t.end&&t.end<T?t.end:T,sl=[...Array(t.slots).keys()];let due=null,next=null;
+ if(t.kind=='day'||t.kind=='week'){const ok=d=>t.kind=='day'||t.wd.includes(wday(d));
+  if(t.kind=='day'){if(t.start<=T&&(!t.end||T<=t.end))due=T}else for(let i=0,d=lim;i<7&&d>=t.start;i++,d=add(d,-1))if(ok(d)){due=d;break}
+  for(let i=1,d=add(t.start>T?add(t.start,-1):T,1);i<8;i++,d=add(d,1))if(ok(d)){next=d;break}
+ }else{const last=dn.map(d=>d.on).sort().at(-1),now=dn.find(d=>d.on==T);let n=t.start;
+  if(last){if(t.kind=='once')n=null;else{n=t.kind=='days'?add(last,t.n):addM(last,t.n);if(n<t.start)n=t.start}}
+  if(n&&t.end&&n>t.end)n=null;
+  if(now){due=now.date;next=n}else if(n&&n<=T)due=n;else next=n}
+ if(next&&t.end&&next>t.end)next=null;
+ const open=due?sl.filter(s=>!has(due,s)):[],doneToday=due?sl.some(s=>has(due,s)?.on==T):false;
+ return{due,open,next,show:!t.off&&!!due&&(open.length>0||doneToday),done:s=>has(due,s),hist:dn.sort((a,b)=>(b.on+b.at+b.slot).localeCompare(a.on+a.at+a.slot))}}
+const ofCat=t=>ui.cat<0||t.cat==2||t.cat==ui.cat;
+function tasks(){const T=today(),P=new Map(S.t.map(t=>[t.id,plan(t,T)])),L=S.t.filter(ofCat).sort((a,b)=>gname(a).localeCompare(gname(b),'de')||a.name.localeCompare(b.name,'de'));
+ const n=S.t.filter(t=>P.get(t.id).show).reduce((k,t)=>k+P.get(t.id).open.length,0);$('nopen').textContent=n||'';$('nopen').setAttribute('aria-label',n?n+' offen':'');
+ const now=L.filter(t=>P.get(t.id).show),gs=[...new Set(now.map(gname))],soon=L.filter(t=>!t.off&&!now.includes(t)&&P.get(t.id).next).sort((a,b)=>P.get(a.id).next.localeCompare(P.get(b.id).next));
+ const row=t=>{const p=P.get(t.id),late=p.open.length&&p.due<T;return`<div class="task"><div><b>${esc(t.name)}</b><br><small>${esc(who(t.cat))}, ${rhythm(t)}</small>${late?`<br><span class="late">offen seit ${fmt(p.due,{weekday:'short',day:'numeric',month:'short'})}</span>`:''}${t.note?`<br><small style="white-space:pre-line">${esc(t.note)}</small>`:''}</div><div style="flex:none;display:grid;gap:6px">${SL[t.slots-1].map((w,s)=>{const d=p.done(s);return`<button class="tick" data-tick="${t.id}" data-s="${s}" data-due="${p.due}" aria-pressed="${!!d}" aria-label="${esc(t.name)} ${w} ${d?'erledigt':'offen'}">${d?(w?w+' ':'')+(d.at||'erledigt'):w||'erledigen'}</button>`}).join('')}</div></div>`};
+ const all=t=>{const p=P.get(t.id);return`<details ${isOpen('a'+t.id)}><summary><span><b>${esc(t.name)}</b><br><small>${esc(who(t.cat))}, ${esc(gname(t))}, ${rhythm(t)}${t.off?', pausiert':''}</small></span></summary><div>
+  <p>${t.off?'Pausiert.':p.open.length?'Gerade offen.':p.next?'Nächstes Mal: '+fmt(p.next,{weekday:'long',day:'numeric',month:'long'})+'.':'Abgeschlossen.'}${t.end?' Läuft bis '+fmt(t.end)+'.':''}</p>
+  <p style="font-weight:700;margin-top:8px">Zuletzt erledigt</p>${p.hist.slice(0,10).map(d=>`<div class="row sp"><span>${fmt(d.on,{weekday:'short',day:'numeric',month:'short'})}${d.at?', '+d.at:''}${t.slots>1?', '+(SL[t.slots-1][d.slot]||''):''}</span><button class="text" data-dx="${d.id}">Entfernen</button></div>`).join('')||'<p class="dim">Noch nie.</p>'}
+  ${t.kind=='once'&&p.hist.length?'':`<div class="row" style="margin-top:8px"><input type="date" id="late-${t.id}" aria-label="Tag zum Nachtragen" max="${T}" value="${add(T,-1)}" style="width:auto;flex:1"><button data-late="${t.id}">Nachtragen</button></div>`}
+  <div class="row"><button class="text" data-te="${t.id}">Bearbeiten</button><button class="text" data-tp="${t.id}">${t.off?'Fortsetzen':'Pausieren'}</button><button class="text" data-tx="${t.id}">Löschen</button></div></div></details>`};
+ $('tasks').innerHTML=(gs.length?gs.map(g=>`<h3>${esc(g)}</h3>${now.filter(t=>gname(t)==g).map(row).join('')}`).join(''):`<p style="padding:22px 0">${L.length?'Heute ist nichts zu tun.':'Lege zum Beispiel „Katzenklo machen“ oder eine Medikamentengabe an. Was fällig ist, steht dann hier zum Abhaken.'}</p>`)
+ +(soon.length?`<details style="margin-top:22px" ${isOpen('soon')}><summary><span><b>Demnächst</b><br><small>${soon.length==1?'1 Aufgabe':soon.length+' Aufgaben'}, als Nächstes ${fmt(P.get(soon[0].id).next)}</small></span></summary><div>${soon.map(t=>`<div class="row sp" style="padding:6px 0"><span>${esc(t.name)} <small>${esc(who(t.cat))}</small></span><span>${fmt(P.get(t.id).next,{weekday:'short',day:'numeric',month:'short'})}</span></div>`).join('')}</div></details>`:'')
+ +(L.length?`<h3>Alle Aufgaben</h3>${L.map(all).join('')}`:'')+'<button class="text" data-groups style="margin-top:16px;padding-left:0">Kategorien verwalten</button>'}
+let tid=null,twd=[];
+function tform(){const k=$('tk').value;$('tgnl').hidden=$('tg').value!='+';$('tnl').hidden=k!='days'&&k!='months';$('tnt').textContent=k=='days'?'Alle wie viele Tage? Gezählt ab dem letzten Mal':'Alle wie viele Monate? Gezählt ab dem letzten Mal';$('twl').hidden=k!='week';$('tsl').hidden=k!='day'&&k!='week';$('tel').hidden=k=='once';$('tstart0').textContent=k=='once'?'Wann?':'Ab wann?';
+ $('twd').innerHTML=WD.map((w,i)=>`<button type="button" data-w="${i}" aria-pressed="${twd.includes(i)}">${w}</button>`).join('')}
+function openT(t){tid=t?.id||null;$('tt').textContent=t?'Aufgabe bearbeiten':'Neue Aufgabe';$('tname').value=t?.name||'';const gs=[...S.g].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+ $('tg').innerHTML=gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')+'<option value="">Ohne Kategorie</option><option value="+">Neue Kategorie …</option>';$('tg').value=t?(gs.some(g=>g.id==t.g)?t.g:''):gs[0]?.id||'';$('tgn').value='';
+ $('tcat').innerHTML=[2,0,1].map(i=>`<option value="${i}">${esc(S.names[i]||'Beide zusammen')}</option>`).join('');$('tcat').value=t?t.cat:ui.cat<0?2:ui.cat;$('tk').value=t?.kind||'day';$('tn').value=t?t.n:2;twd=[...(t?.wd||[])];$('ts').value=t?.slots||1;$('tstart').value=t?.start||today();$('tend').value=t?.end||'';$('tnote').value=t?.note||'';$('terr').hidden=true;tform();$('tdlg').showModal()}
+$('tk').onchange=$('tg').onchange=tform;$('twd').onclick=e=>{const w=e.target.dataset.w;if(w==null)return;twd=twd.includes(+w)?twd.filter(x=>x!=w):[...twd,+w].sort();tform()};
+$('tf').onsubmit=e=>{e.preventDefault();const k=$('tk').value,nn=$('tgn').value.trim(),newG=$('tg').value=='+',old=S.t.find(t=>t.id==tid),multi=k=='day'||k=='week';
+ const t={id:tid||uid(),name:$('tname').value.trim(),g:newG?'':$('tg').value,cat:+$('tcat').value,kind:k,n:multi||k=='once'?1:Math.round(+$('tn').value),wd:k=='week'?twd:[],slots:multi?+$('ts').value:1,start:$('tstart').value,end:k=='once'?null:$('tend').value||null,note:$('tnote').value.trim(),off:old?.off||false};
+ const m=!t.name?'Bitte eintragen, was zu tun ist.':newG&&!nn?'Bitte die neue Kategorie benennen.':k=='week'&&!twd.length?'Bitte mindestens einen Wochentag wählen.':!(t.n>=1&&t.n<=365)?'Bitte eine Zahl von 1 bis 365 eintragen.':t.end&&t.end<t.start?'Das Ende liegt vor dem Anfang.':'';
+ if(m){$('terr').textContent=m;$('terr').hidden=false;return}
+ $('tdlg').close();change('Aufgabe gespeichert.',()=>{if(newG){const g=S.g.find(g=>g.name.toLowerCase()==nn.toLowerCase())||{id:uid(),name:nn};if(!S.g.includes(g))S.g.push(g);t.g=g.id}S.t=S.t.filter(x=>x.id!=t.id);S.t.push(t)})};
+$('newtask').onclick=()=>openT();
+const clock=()=>new Date().toTimeString().slice(0,5);
+$('tasks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset,T=today(),find=i=>S.t.find(t=>t.id==i);
+ if(q.tick){const id=did(q.tick,q.due,q.s);if(S.d.some(d=>d.id==id))change('Wieder offen.',()=>S.d=S.d.filter(d=>d.id!=id));else change('Erledigt.',()=>S.d.push({id,t:q.tick,date:q.due,slot:+q.s,on:T,at:clock()}))}
+ else if(q.late){const t=find(q.late),d=$('late-'+t.id).value;if(!d||d>T)return toast('Bitte einen vergangenen Tag wählen.');const s=[...Array(t.slots).keys()].find(s=>!S.d.some(x=>x.id==did(t.id,d,s)));if(s==null)return toast('Für diesen Tag ist schon alles abgehakt.');change('Nachgetragen.',()=>S.d.push({id:did(t.id,d,s),t:t.id,date:d,slot:s,on:d,at:''}))}
+ else if(q.dx)change('Entfernt.',()=>S.d=S.d.filter(d=>d.id!=q.dx));
+ else if(q.te)openT(find(q.te));
+ else if(q.tp){const o=find(q.tp).off;change(o?'Läuft wieder.':'Pausiert.',()=>S.t=S.t.map(t=>t.id==q.tp?{...t,off:!o}:t))}
+ else if(q.tx)change('Aufgabe und Verlauf gelöscht.',()=>{S.t=S.t.filter(t=>t.id!=q.tx);S.d=S.d.filter(d=>d.t!=q.tx)});
+ else if('groups'in q){glist();$('gdlg').showModal()}};
+function glist(){$('gl').innerHTML=S.g.map(g=>`<div class="row" style="flex-wrap:nowrap"><input value="${esc(g.name)}" data-gr="${esc(g.id)}" aria-label="Kategorie umbenennen" maxlength="60"><button data-gx="${esc(g.id)}">Löschen</button></div>`).join('')}
+$('gl').onchange=e=>{const i=e.target.dataset.gr,v=e.target.value.trim();if(!v)return glist();change('Kategorie umbenannt.',()=>S.g=S.g.map(g=>g.id==i?{...g,name:v}:g))};
+$('gl').onclick=e=>{const i=e.target.dataset.gx;if(i){change('Kategorie gelöscht.',()=>S.g=S.g.filter(g=>g.id!=i));glist()}};
+$('gf').onsubmit=e=>{e.preventDefault();const v=$('gn').value.trim();if(!v)return;if(!S.g.some(g=>g.name.toLowerCase()==v.toLowerCase()))change('Kategorie angelegt.',()=>S.g.push({id:uid(),name:v}));$('gn').value='';glist()};
+// Kurzliste für den Kalendertag
+function doneOn(d){const l=S.d.filter(x=>x.on==d).map(x=>[x,S.t.find(t=>t.id==x.t)]).filter(([,t])=>t&&ofCat(t)).sort((a,b)=>a[0].at.localeCompare(b[0].at));
+ return l.length?`<details ${isOpen('done')}><summary><span><b>${l.length==1?'1 Aufgabe':l.length+' Aufgaben'} erledigt</b></span></summary><div>${l.map(([x,t])=>`<div class="row sp" style="padding:4px 0"><span>${esc(t.name)} <small>${esc(who(t.cat))}${t.slots>1?', '+(SL[t.slots-1][x.slot]||''):''}</small></span><span>${x.at}</span></div>`).join('')}</div></details>`:''}
 function foods(){const all=[...new Set([...SY,...S.e.flatMap(e=>Object.keys(e.sy))])],cur=$('sym').value||SY[0];$('sym').innerHTML=all.map(s=>`<option ${s==cur?'selected':''}>${esc(s)}</option>`).join('');
  const rate=(c,a,b)=>{let n=0,k=0;for(let d=a;d<=b;d=add(d,1)){const l=at(d,c);if(l.length){n++;if(l.some(e=>e.sy[cur]))k++}}return[k,n]};
  const L=S.f.filter(f=>cats().some(c=>hits(f,c))).sort((a,b)=>b.start.localeCompare(a.start)),t=today();
