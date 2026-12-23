@@ -4,7 +4,7 @@ Web-App für den Haushalt mit zwei Katzen: täglich Auffälligkeiten oder „all
 
 ## Installation
 
-1. In Home Assistant unter Einstellungen > Apps > App installieren die Quellenverwaltung öffnen und `https://github.com/VanKalle/katzentagebuch` hinzufügen.
+1. In Home Assistant unter Einstellungen > Apps > App installieren die Quellenverwaltung öffnen und `https://github.com/VanKalle/Katzentagebuch` hinzufügen.
 2. „Katzentagebuch“ installieren, unter Konfiguration ein Passwort festlegen, starten.
 3. `http://<IP von Home Assistant>:8098` öffnen.
 
