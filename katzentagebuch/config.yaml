@@ -1,0 +1,24 @@
+name: Katzentagebuch
+version: "1.2.0"
+slug: katzentagebuch
+description: Tägliche Notizen, Futterumstellungen und Fotos für zwei Katzen
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+ports:
+  8098/tcp: 8098
+ports_description:
+  8098/tcp: Web-App (direkter Aufruf mit Passwort)
+options:
+  passwort: ""
+schema:
+  passwort: password?
+panel_icon: mdi:cat
+panel_title: Katzen
+panel_admin: false
+backup: cold

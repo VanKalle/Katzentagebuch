@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Katzen"><meta name="theme-color" content="#11434f">
+<title>Katzentagebuch</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2027);--top:light-dark(#11434f,#07161b);--ink:light-dark(#10292f,#e9f4f5);--dim:light-dark(#4d666c,#a3bcc1);--line:light-dark(#d5e0e2,#29454d);--soft:light-dark(#edf5f5,#16323a);--ok:light-dark(#86bfc4,#4d979e);--s1:#f6c445;--s2:#f08a35;--s3:#dc3b3b;--food:light-dark(#7a4fc4,#b093ee);--btn:light-dark(#11434f,#a9dce1);--btnt:light-dark(#fff,#07161b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.1;margin:0}
+h2{font-size:24px}h3{font-size:18px}p{margin:0}small,.dim{color:var(--dim);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 14px;font-weight:700}
+button.main{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+button.text{border:0;background:none;padding:8px;text-decoration:underline;color:inherit;font-weight:600}
+:focus-visible{outline:3px solid var(--s2);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+label{font-weight:700;display:grid;gap:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{justify-content:space-between}
+.wrap{max-width:1120px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="cat" viewBox="0 0 24 24"><path d="M3 3.2C3 2 4.2 1.600 5 2.400L9 6a12 12 0 0 1 6 0l4-3.600c.8-.8 2-.4 2 .8V14c0 5-4 8-9 8s-9-3-9-8z"/></symbol></svg>
+
+<style>
+header{background:var(--top);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 16px}
+header h1{font-size:32px}header .dim{color:#b9d5da}
+#filter{margin-top:14px;background:#ffffff1c;border-radius:14px;padding:4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#filter button{background:none;border:0;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#filter [aria-pressed=true]{background:#fff;color:#11434f}
+</style>
+<header><div class="wrap">
+<div class="row sp"><h1>Katzentagebuch</h1><button class="text" id="names">Namen ändern</button></div>
+<p class="dim" id="hint"></p>
+<button class="text" id="imp" style="padding-inline:0" hidden>Daten aus der alten App übernehmen</button>
+<div id="filter"></div>
+</div></header>
+
+<style>
+main{padding-top:18px}
+#kal{display:grid;gap:26px}
+@media(min-width:860px){#kal{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px}}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.grid b{text-align:center;font-size:13px;color:var(--dim)}
+.day{padding:4px 0 0;border:0;background:var(--soft);border-radius:10px;height:66px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;overflow:hidden;font-size:14px;line-height:1.3}
+.day:disabled{opacity:.4;cursor:default}
+.day.sel{box-shadow:inset 0 0 0 2.5px var(--btn)}
+.day.now span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.day i{display:flex;gap:2px;height:18px}
+.cat{width:17px;height:17px;fill:none;stroke:var(--dim);stroke-width:1.5;stroke-dasharray:2 2}
+.l0,.l1,.l2,.l3{stroke:none}.l0{fill:var(--ok)}.l1{fill:var(--s1)}.l2{fill:var(--s2)}.l3{fill:var(--s3)}
+.day u{position:absolute;bottom:0;left:0;right:0;height:7px;background:var(--food)}
+.day em{position:absolute;top:6px;right:5px;width:7px;height:7px;border-radius:9px;background:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:14px;color:var(--dim)}
+.key span{display:inline-flex;gap:5px;align-items:center}
+.sec{border-top:1.5px solid var(--line);padding:14px 0}
+.big{width:30px;height:30px;flex:none}
+.item{display:grid;gap:6px;margin-top:10px;background:var(--soft);border-radius:12px;padding:10px 14px}
+.ph{display:flex;gap:8px;overflow-x:auto}.ph img{height:92px;border-radius:8px;cursor:zoom-in}
+.tag{color:var(--food);font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.pill::before{content:"";width:12px;height:12px;border-radius:9px;background:var(--c)}
+</style>
+<main class="wrap">
+<section id="kal">
+<div><div class="row sp"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="mon"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
+<div class="grid" id="grid"></div><div class="key" id="key"></div></div>
+<div id="day"></div>
+</section>
+
+<style>
+.phase{border-top:1.5px solid var(--line);padding:18px 0}
+.cmp{display:grid;grid-template-columns:7.5em minmax(0,1fr) 7em;gap:8px;align-items:center;margin-top:8px;font-size:15px}
+.cmp div{height:20px;border-radius:6px;background:var(--soft);overflow:hidden}.cmp div i{display:block;height:100%;background:var(--s2)}
+.cmp.on div i{background:var(--food)}.cmp span:last-child{text-align:right}
+</style>
+<section id="fut" hidden>
+<div class="row sp"><h2>Futterumstellungen</h2><button class="main" id="newfood">Umstellung starten</button></div>
+<label style="margin:16px 0;max-width:340px">Welche Auffälligkeit vergleichen?<select id="sym"></select></label>
+<div id="foods"></div>
+<p class="dim">Der Vergleich zeigt nur Muster aus euren Notizen. Er ersetzt keine Diagnose, ist aber eine gute Unterlage für den Tierarzt.</p>
+</section>
+
+<style>#pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}#pics button{padding:0;border:0;text-align:left;background:none;font-weight:600;font-size:14px}#pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;margin-bottom:4px}</style>
+<section id="fot" hidden><h2>Fotos</h2><div id="pics"></div></section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px max(8px,calc(50vw - 260px)) calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav button{border:0;min-height:50px;background:none}nav [aria-current=true]{background:var(--soft)}
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 20px));max-height:92dvh;padding:20px;overflow:auto}
+dialog::backdrop{background:#04141aaa}dialog form{display:grid;gap:16px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px;padding:0}
+.lv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+.lv div{display:flex;gap:4px}.lv button{padding:4px 9px;font-size:14px;font-weight:600}
+.lv [aria-pressed=true]{color:#1c1408;border-color:transparent}.lv .b1[aria-pressed=true]{background:var(--s1)}.lv .b2[aria-pressed=true]{background:var(--s2)}.lv .b3[aria-pressed=true]{background:var(--s3);color:#fff}
+#toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 8px 4px 16px;z-index:3;display:flex;align-items:center;gap:8px;width:max-content;max-width:94vw}
+#zoom{background:none;padding:0;width:auto}#zoom img{max-width:94vw;max-height:84dvh;border-radius:12px;display:block}
+</style>
+<nav id="nav"><button data-t="kal">Kalender</button><button data-t="fut">Futter</button><button data-t="fot">Fotos</button></nav>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button class="text" id="undo">Rückgängig</button></div>
+
+<dialog id="dlg"><form id="ef"><h2 id="et"></h2>
+<label>Katze<select id="ecat"></select></label>
+<fieldset><legend>Was ist aufgefallen, und wie stark?</legend><div id="lv"></div></fieldset>
+<label>Etwas anderes<input id="eother" placeholder="z. B. frisst kaum"></label>
+<label>Kommentar<textarea id="enote" rows="3" placeholder="Was genau, wann, nach welchem Futter?"></textarea></label>
+<label>Fotos<input type="file" id="efile" accept="image/*" multiple></label><div class="ph" id="eph"></div>
+<p id="eerr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
+<div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+
+<dialog id="fdlg"><form id="ff"><h2>Futterumstellung</h2>
+<label>Für wen?<select id="fcat"></select></label>
+<label>Was ist anders?<input id="fname" required placeholder="z. B. nur Pferd, kein Huhn"></label>
+<label>Seit wann?<input id="fstart" type="date" required></label>
+<label>Bis wann? (leer lassen, solange es läuft)<input id="fend" type="date"></label>
+<p id="ferr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
+<div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+
+<dialog id="ndlg"><form id="nf"><h2>Wie heißen die beiden?</h2><label>Katze links im Kalender<input id="n0" required maxlength="20"></label><label>Katze rechts im Kalender<input id="n1" required maxlength="20"></label><div class="row"><button class="main">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+<dialog id="idlg"><form id="if"><h2>Daten übernehmen</h2><p>Kopiert alle Einträge, Umstellungen und Fotos. In der alten App wird nichts gelöscht.</p>
+<label>Passwort der alten App<input type="password" id="ipw" autocomplete="off" required></label><p id="ierr" role="alert" style="color:var(--s3);font-weight:700" hidden></p>
+<div class="row"><button class="main" id="igo">Übernehmen</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
+<dialog id="zoom"><img alt="Foto groß"><button data-close style="margin-top:8px">Schließen</button></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const D=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)},add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date()),fmt=(s,o)=>D(s).toLocaleDateString('de-DE',o||{day:'numeric',month:'short'}),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const src=p=>'api/photos/'+esc(p);
+const SY=['Augen tränen','Erbrechen','Durchfall','Juckreiz','Niesen','Appetitlos','Katzenklo'],LV=['','leicht','mittel','stark'],KEY='katzentagebuch1';
+let S={names:['Katze 1','Katze 2'],e:[],f:[]};
+let ui={tab:'kal',cat:-1,sel:today(),m:today().slice(0,7)},draft=null,fid=null,old=null,tt;
+// Änderungen landen in einer Warteschlange und gehen einzeln an den Server.
+let loaded=false,Q=[],busy=false,ver=0,rev=null,off=false;try{Q=JSON.parse(localStorage.getItem('katzen-warteschlange'))||[]}catch{}
+const keep=()=>{try{localStorage.setItem('katzen-warteschlange',JSON.stringify(Q))}catch{}};
+function diff(a,b){const o=[];for(const k of['e','f']){const m=new Map(a[k].map(x=>[x.id,JSON.stringify(x)]));for(const x of b[k]){if(m.get(x.id)!==JSON.stringify(x))o.push({k,id:x.id,v:x});m.delete(x.id)}for(const id of m.keys())o.push({k,id,v:null})}
+ if(JSON.stringify(a.names)!==JSON.stringify(b.names))o.push({k:'names',id:'names',v:b.names});return o}
+function apply(o){for(const x of o)if(x.k=='names')S.names=x.v;else{S[x.k]=S[x.k].filter(y=>y.id!=x.id);if(x.v)S[x.k].push(x.v)}}
+// Direkt aufgerufen und abgemeldet: neu laden zeigt die Anmeldung, die Warteschlange bleibt erhalten.
+const login=r=>{if(r.status==401&&location.pathname=='/')location.reload()};
+async function sync(){if(busy)return;busy=true;try{
+ while(Q.length){const o=Q[0],r=await fetch(`api/${o.k}/${o.id}`,{method:o.v?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:o.v?JSON.stringify(o.v):undefined});
+  login(r);if(r.status==400)toast('Eine Änderung wurde vom Server abgelehnt.');else if(!r.ok)throw 0;Q.shift();keep()}
+ const v=ver,r=await fetch('api/state',{cache:'no-store'});login(r);if(!r.ok)throw 0;const n=await r.json();off=false;
+ if(v==ver&&!Q.length&&n.rev!==rev&&!document.querySelector('dialog[open]')){loaded=true;rev=n.rev;S={names:n.names,e:n.e,f:n.f};draw()}
+ }catch{off=true}busy=false;hint();if(Q.length&&!off)sync()}
+function push(o){ver++;rev=null;Q.push(...o);keep();sync()}
+const hint=()=>{$('hint').textContent=off?(Q.length?`Keine Verbindung. Änderungen in der Warteschlange: ${Q.length}.`:'Keine Verbindung zum Speicher.'):'Alles gespeichert.'};
+function toast(m,u){$('tmsg').textContent=m;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
+function change(m,fn){const a=structuredClone(S);fn();const o=diff(a,S);old=diff(S,a);draw();toast(m,true);push(o)}
+$('undo').onclick=()=>{apply(old);draw();push(old);$('toast').hidden=true};
+const at=(d,c)=>S.e.filter(e=>e.date==d&&e.cat==c),lev=l=>l.length?Math.max(0,...l.flatMap(e=>Object.values(e.sy))):-1;
+const cats=()=>ui.cat<0?[0,1]:[ui.cat],hits=(f,c)=>f.cat==2||f.cat==c,foodOn=(d,c)=>S.f.filter(f=>hits(f,c)&&f.start<=d&&(!f.end||d<=f.end));
+const head=(l,x='')=>`<svg class="cat ${l<0?'':'l'+l} ${x}" viewBox="0 0 24 24" aria-hidden="true"><use href="#cat"/></svg>`;
+const word=l=>l<0?'nichts notiert':l?LV[l]+' auffällig':'alles normal';
+function trend(e,s){const y=at(add(e.date,-1),e.cat);if(!y.length)return'';const v=Math.max(0,...y.map(x=>x.sy[s]||0)),n=e.sy[s];return n>v?(v?'schlimmer als am Vortag':'neu seit dem Vortag'):n<v?'besser als am Vortag':'wie am Vortag'}
+function draw(){
+ hint();$('imp').hidden=!loaded||S.e.length+S.f.length>0;
+ $('filter').innerHTML=[[-1,'Beide'],[0,S.names[0]],[1,S.names[1]]].map(([v,n])=>`<button data-c="${v}" aria-pressed="${ui.cat==v}">${esc(n)}</button>`).join('');
+ for(const b of $('nav').children){b.setAttribute('aria-current',b.dataset.t==ui.tab);$(b.dataset.t).hidden=b.dataset.t!=ui.tab}
+ cal();day();foods();pics()}
+function cal(){const f=ui.m+'-01',t=today();$('mon').textContent=fmt(f,{month:'long',year:'numeric'});$('next').disabled=ui.m>=t.slice(0,7);
+ const n=new Date(+ui.m.slice(0,4),+ui.m.slice(5),0).getDate(),pad=(D(f).getDay()+6)%7;
+ $('grid').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<b>${x}</b>`).join('')+'<span></span>'.repeat(pad)+Array.from({length:n},(_,i)=>{const d=add(f,i),cs=cats(),fd=cs.some(c=>foodOn(d,c).length),ph=cs.some(c=>at(d,c).some(e=>e.photos.length));
+ return`<button class="day ${d==ui.sel?'sel':''} ${d==t?'now':''}" data-d="${d}" ${d>t?'disabled':''} aria-label="${fmt(d,{day:'numeric',month:'long'})}: ${cs.map(c=>esc(S.names[c])+' '+word(lev(at(d,c)))).join(', ')}${fd?', Futterumstellung':''}${ph?', mit Foto':''}"><span>${i+1}</span><i>${d>t?'':cs.map(c=>head(lev(at(d,c)))).join('')}</i>${ph?'<em></em>':''}${fd?'<u></u>':''}</button>`}).join('');
+ $('key').innerHTML=[[0,'normal'],[1,'leicht'],[2,'mittel'],[3,'stark'],[-1,'nichts notiert']].map(([l,w])=>`<span>${head(l)}${w}</span>`).join('')+'<span><i style="width:18px;height:7px;background:var(--food)"></i>anderes Futter</span><span><i style="width:7px;height:7px;border-radius:9px;background:var(--ink)"></i>Foto</span>'}
+function day(){const d=ui.sel;$('day').innerHTML=`<h2 style="margin-bottom:12px">${d==today()?'Heute, ':''}${fmt(d,{weekday:d==today()?undefined:'long',day:'numeric',month:'long'})}</h2>`+cats().map(c=>{const l=at(d,c),v=lev(l),f=foodOn(d,c);
+ return`<div class="sec"><div class="row">${head(v,'big')}<div><h3>${esc(S.names[c])}</h3><small>${word(v)}</small></div></div>${f.map(x=>`<p class="tag">Futter: ${esc(x.name)}, Tag ${Math.round((D(d)-D(x.start))/864e5)+1}</p>`).join('')}
+ ${l.filter(e=>Object.keys(e.sy).length||e.note||e.photos.length).map(e=>`<div class="item">${Object.keys(e.sy).map(s=>`<div><span class="pill" style="--c:var(--s${e.sy[s]})">${esc(s)}, ${LV[e.sy[s]]}</span> <small>${trend(e,s)}</small></div>`).join('')}${e.note?`<p>${esc(e.note)}</p>`:''}${e.photos.length?`<div class="ph">${e.photos.map(p=>`<img src="${src(p)}" alt="Foto zum Eintrag" data-z>`).join('')}</div>`:''}<div><button class="text" data-edit="${e.id}">Bearbeiten</button><button class="text" data-del="${e.id}">Löschen</button></div></div>`).join('')}
+ <div class="row" style="margin-top:12px">${v<0?`<button class="main" data-ok="${c}">Alles normal</button>`:''}<button data-new="${c}">Auffälligkeit notieren</button></div></div>`}).join('')}
+function foods(){const all=[...new Set([...SY,...S.e.flatMap(e=>Object.keys(e.sy))])],cur=$('sym').value||SY[0];$('sym').innerHTML=all.map(s=>`<option ${s==cur?'selected':''}>${esc(s)}</option>`).join('');
+ const rate=(c,a,b)=>{let n=0,k=0;for(let d=a;d<=b;d=add(d,1)){const l=at(d,c);if(l.length){n++;if(l.some(e=>e.sy[cur]))k++}}return[k,n]};
+ const L=S.f.filter(f=>cats().some(c=>hits(f,c))).sort((a,b)=>b.start.localeCompare(a.start)),t=today();
+ $('foods').innerHTML=L.map(f=>{const bars=c=>{const r=[['14 Tage vorher',rate(c,add(f.start,-14),add(f.start,-1))],['Umstellung',rate(c,f.start,f.end||t)]];if(f.end&&f.end<t){const z=add(f.end,14);r.push(['Danach',rate(c,add(f.end,1),z<t?z:t)])}
+ return`<p style="font-weight:700;margin-top:14px">${esc(S.names[c])}</p>`+r.map(([w,[k,n]],i)=>`<div class="cmp ${i==1?'on':''}"><span>${w}</span><div><i style="width:${n?k/n*100:0}%"></i></div><span>${n?k+' von '+n:'keine Daten'}</span></div>`).join('')};
+ return`<div class="phase"><h3>${esc(f.name)}</h3><p class="dim">${f.cat==2?'Beide':esc(S.names[f.cat])}, ${fmt(f.start)} bis ${f.end?fmt(f.end):'heute, läuft noch'}. Tage mit „${esc(cur)}“ von notierten Tagen:</p>${cats().filter(c=>hits(f,c)).map(bars).join('')}<div class="row" style="margin-top:10px">${f.end?'':`<button class="main" data-fe="${f.id}">Ab heute wieder normales Futter</button>`}<button class="text" data-fx="${f.id}">Bearbeiten</button><button class="text" data-fd="${f.id}">Löschen</button></div></div>`}).join('')||'<p style="padding:20px 0">Es gibt normales Futter. Sobald ihr etwas ausprobiert, startet hier eine Umstellung.</p>'}
+function pics(){const l=S.e.filter(e=>cats().includes(e.cat)&&e.photos.length).sort((a,b)=>b.date.localeCompare(a.date));$('pics').innerHTML=l.flatMap(e=>e.photos.map(p=>`<button data-go="${e.date}"><img src="${src(p)}" alt="">${fmt(e.date)}, ${esc(S.names[e.cat])}<br><span class="dim">${esc(Object.keys(e.sy).join(', ')||'normal')}</span></button>`)).join('')||'<p>Noch keine Fotos. Du fügst sie beim Notieren einer Auffälligkeit hinzu.</p>'}
+function lv(){$('lv').innerHTML=SY.map((s,i)=>`<div class="lv"><span>${s}</span><div>${[1,2,3].map(n=>`<button type="button" class="b${n}" data-s="${i}" data-n="${n}" aria-label="${s} ${LV[n]}" aria-pressed="${draft.sy[s]==n}">${LV[n]}</button>`).join('')}</div></div>`).join('');$('eph').innerHTML=draft.photos.map((p,i)=>`<div><img src="${src(p)}" alt="Foto ${i+1}"><br><button type="button" class="text" data-rm="${i}">Entfernen</button></div>`).join('')}
+function open(dr){draft=dr;$('et').textContent=fmt(dr.date,{weekday:'long',day:'numeric',month:'long'});$('ecat').innerHTML=S.names.map((n,i)=>`<option value="${i}" ${i==dr.cat?'selected':''}>${esc(n)}</option>`).join('');$('eother').value=dr.other??(Object.keys(dr.sy).find(s=>!SY.includes(s))||'');$('enote').value=dr.note;$('eerr').hidden=true;$('efile').value='';lv();$('dlg').showModal()}
+$('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=SY[b.dataset.s],n=+b.dataset.n;if(draft.sy[s]==n)delete draft.sy[s];else draft.sy[s]=n;lv()};
+$('eph').onclick=e=>{if(e.target.dataset.rm){draft.photos.splice(+e.target.dataset.rm,1);lv()}};
+$('efile').onchange=async e=>{const d=draft;for(const f of [...e.target.files])try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);const bl=await new Promise(z=>c.toBlob(z,'image/jpeg',.82)),r=await fetch('api/photos',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:bl});if(!r.ok)throw 0;d.photos.push((await r.json()).id)}catch{$('eerr').textContent='Das Foto konnte nicht gespeichert werden. Bitte Verbindung prüfen und noch einmal versuchen.';$('eerr').hidden=false}if(d==draft)lv();e.target.value=''};
+$('ef').onsubmit=e=>{e.preventDefault();const o=$('eother').value.trim(),sy={};for(const s of SY)if(draft.sy[s])sy[s]=draft.sy[s];if(o)sy[o]=draft.sy[o]||Object.entries(draft.sy).find(([k])=>!SY.includes(k))?.[1]||1;
+ const x={id:draft.id||uid(),date:draft.date,cat:+$('ecat').value,sy,note:$('enote').value.trim(),photos:draft.photos};
+ if(!Object.keys(sy).length&&!x.note&&!x.photos.length){$('eerr').textContent='Bitte etwas auswählen, schreiben oder ein Foto hinzufügen.';$('eerr').hidden=false;return}
+ $('dlg').close();change('Gespeichert.',()=>{S.e=S.e.filter(y=>y.id!=x.id&&!(y.date==x.date&&y.cat==x.cat&&!Object.keys(y.sy).length&&!y.note&&!y.photos.length));S.e.push(x)})};
+function openF(f){fid=f?.id||null;$('fcat').innerHTML=[2,0,1].map(i=>`<option value="${i}">${esc(S.names[i]||'Beide')}</option>`).join('');$('fcat').value=f?f.cat:2;$('fname').value=f?.name||'';$('fstart').value=f?.start||today();$('fend').value=f?.end||'';$('ferr').hidden=true;$('fdlg').showModal()}
+$('ff').onsubmit=e=>{e.preventDefault();const x={id:fid||uid(),cat:+$('fcat').value,name:$('fname').value.trim(),start:$('fstart').value,end:$('fend').value||null};if(!x.name||(x.end&&x.end<x.start)){$('ferr').textContent=x.name?'Das Ende liegt vor dem Anfang.':'Bitte kurz beschreiben, was anders ist.';$('ferr').hidden=false;return}$('fdlg').close();change('Umstellung gespeichert.',()=>{S.f=S.f.filter(f=>f.id!=x.id);S.f.push(x)})};
+$('imp').onclick=()=>{$('ipw').value='';$('ierr').hidden=true;$('idlg').showModal()};
+$('if').onsubmit=async e=>{e.preventDefault();const g=$('igo');g.disabled=true;g.textContent='Wird übernommen …';let r,m='';
+ try{r=await fetch('api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passwort:$('ipw').value})});if(r.ok){const n=await r.json();$('idlg').close();toast(`Übernommen: ${n.e} Einträge, ${n.f} Umstellungen, ${n.photos} Fotos.`);rev=null;await sync()}else m=r.status==403?'Das Passwort der alten App stimmt nicht.':r.status==409?'Hier stehen schon Einträge, deshalb wird nichts übernommen.':'Die alte App ist nicht erreichbar. Läuft sie noch?'}catch{m='Keine Verbindung.'}
+ $('ipw').value='';$('ierr').textContent=m;$('ierr').hidden=!m;g.disabled=false;g.textContent='Übernehmen'};
+$('newfood').onclick=()=>openF();$('sym').onchange=foods;
+$('names').onclick=()=>{$('n0').value=S.names[0];$('n1').value=S.names[1];$('ndlg').showModal()};
+$('nf').onsubmit=e=>{e.preventDefault();$('ndlg').close();change('Namen gespeichert.',()=>{S.names=[0,1].map(i=>$('n'+i).value.trim()||'Katze '+(i+1))})};
+$('filter').onclick=e=>{const b=e.target.closest('button');if(b){ui.cat=+b.dataset.c;draw()}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){ui.tab=b.dataset.t;draw();scrollTo(0,0)}};
+const mv=n=>{const d=D(ui.m+'-01');d.setMonth(d.getMonth()+n);ui.m=iso(d).slice(0,7);cal()};$('prev').onclick=()=>mv(-1);$('next').onclick=()=>mv(1);
+$('grid').onclick=e=>{const b=e.target.closest('[data-d]');if(b){ui.sel=b.dataset.d;cal();day();if(innerWidth<860)$('day').scrollIntoView({block:'nearest',behavior:'smooth'})}};
+$('day').onclick=e=>{const b=e.target,q=b.dataset;if('z'in q){$('zoom').firstChild.src=b.src;$('zoom').showModal()}
+ else if(q.ok)change('Alles normal notiert.',()=>S.e.push({id:uid(),date:ui.sel,cat:+q.ok,sy:{},note:'',photos:[]}));
+ else if(q.new)open({date:ui.sel,cat:+q.new,sy:{},note:'',photos:[]});
+ else if(q.edit)open(structuredClone(S.e.find(x=>x.id==q.edit)));
+ else if(q.del)change('Eintrag gelöscht.',()=>S.e=S.e.filter(x=>x.id!=q.del))};
+$('foods').onclick=e=>{const q=e.target.dataset;if(q.fe)change('Wieder normales Futter.',()=>{const f=S.f.find(x=>x.id==q.fe),y=add(today(),-1);f.end=y<f.start?f.start:y});else if(q.fx)openF(S.f.find(x=>x.id==q.fx));else if(q.fd)change('Umstellung gelöscht.',()=>S.f=S.f.filter(x=>x.id!=q.fd))};
+$('pics').onclick=e=>{const b=e.target.closest('[data-go]');if(b){ui.sel=b.dataset.go;ui.m=ui.sel.slice(0,7);ui.tab='kal';draw()}};
+document.addEventListener('click',e=>{if('close'in e.target.dataset)e.target.closest('dialog').close()});
+apply(Q);draw();sync();setInterval(()=>document.hidden||sync(),20000);
+document.addEventListener('visibilitychange',()=>document.hidden||sync());
+}
+</script></body></html>
